@@ -39,12 +39,26 @@ one of the following environment variables:
     ollama serve
     # The agent will auto-detect Ollama on localhost:11434
 
+Persisting keys (Cursor / VS Code):
+
+Copy ``.env.example`` to ``.env`` under ``src/symfluence/`` (next to the Python
+package) and set ``GROQ_API_KEY`` and/or ``OPENAI_API_KEY``. Bundled
+``.vscode/launch.json`` and tasks assume the editor workspace is the **parent** of the
+repo (e.g. Desktop) so keys load from
+``envFile: ${workspaceFolder}/SYMFLUENCE/src/symfluence/.env``. If the workspace *is*
+the SYMFLUENCE repo folder, shorten that to ``${workspaceFolder}/src/symfluence/.env``
+in the IDE configs.
+
+From a normal terminal, you can rely on that same ``.env``: before reading keys,
+SYMFLUENCE loads ``src/symfluence/.env`` (when present), then repo-root ``.env``,
+without replacing variables already set in your shell.
+
 Interactive Mode
 ^^^^^^^^^^^^^^^^
 
 Start the agent in interactive mode for multi-turn conversations::
 
-    symfluence agent
+    symfluence agent start
 
 You'll see a welcome message and can start chatting:
 
@@ -59,9 +73,17 @@ You'll see a welcome message and can start chatting:
 Single Prompt Mode
 ^^^^^^^^^^^^^^^^^^
 
-Execute a single command and exit (useful for scripts)::
+Execute a single command and exit (useful for scripts).
 
-    symfluence agent --prompt "Run the preprocessing step for my config.yaml"
+Inline prompt::
+
+    symfluence agent run "Run the preprocessing step for my config.yaml"
+
+Prompt from file (recommended for very long instructions)::
+
+    symfluence agent run --prompt-file prompts/my_task.md
+
+    symfluence agent run -f ~/notes/symfluence_prompt.txt
 
 Interactive Commands
 --------------------

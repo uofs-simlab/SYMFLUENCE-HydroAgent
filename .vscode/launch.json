@@ -1,0 +1,38 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "SYMFLUENCE: agent start (interactive)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "symfluence.main_cli",
+      "args": ["agent", "start"],
+      "cwd": "${workspaceFolder}/SYMFLUENCE",
+      "envFile": "${workspaceFolder}/SYMFLUENCE/src/symfluence/.env",
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "SYMFLUENCE: agent run (prompts/current.md)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "symfluence.main_cli",
+      "args": ["agent", "run", "--prompt-file", "${workspaceFolder}/SYMFLUENCE/prompts/current.md"],
+      "cwd": "${workspaceFolder}/SYMFLUENCE",
+      "envFile": "${workspaceFolder}/SYMFLUENCE/src/symfluence/.env",
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "SYMFLUENCE: CLI (paste args)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "symfluence.main_cli",
+      "args": [],
+      "cwd": "${workspaceFolder}/SYMFLUENCE",
+      "envFile": "${workspaceFolder}/SYMFLUENCE/src/symfluence/.env",
+      "justMyCode": false,
+      "console": "integratedTerminal"
+    }
+  ]
+}

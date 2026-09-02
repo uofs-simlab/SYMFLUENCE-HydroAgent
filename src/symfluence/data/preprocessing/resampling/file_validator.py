@@ -81,14 +81,20 @@ class FileValidator:
                     )
                     return False
 
-                # Check 4: File should be larger than just metadata
+                # Check 4: empty shells are invalid; small-but-structured files are OK.
+                # Short windows / few HRUs often compress well below 100 KB.
                 file_size = file_path.stat().st_size
-                if file_size < self.MIN_FILE_SIZE:
+                if file_size < 512:
                     self.logger.warning(
-                        f"{worker_str}File {file_path.name} suspiciously small "
-                        f"({file_size} bytes). Likely contains only metadata."
+                        f"{worker_str}File {file_path.name} is empty or nearly empty "
+                        f"({file_size} bytes)"
                     )
                     return False
+                if file_size < self.MIN_FILE_SIZE:
+                    self.logger.info(
+                        f"{worker_str}File {file_path.name} is small ({file_size} bytes) "
+                        f"but has {time_size} timestep(s) and forcing variables; accepting."
+                    )
 
                 self.logger.debug(f"{worker_str}File {file_path.name} validated successfully")
                 return True

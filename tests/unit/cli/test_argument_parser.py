@@ -166,6 +166,17 @@ class TestAgentCommands:
         args = parser.parse_args(['agent', 'run', 'calibrate the model'])
         assert args.action == 'run'
         assert args.prompt == 'calibrate the model'
+        assert args.prompt_file is None
+
+    def test_agent_run_prompt_file(self, tmp_path):
+        """agent run accepts --prompt-file."""
+        parser = CLIParser()
+        pf = tmp_path / 'long_prompt.txt'
+        pf.write_text('hello')
+        args = parser.parse_args(['agent', 'run', '-f', str(pf)])
+        assert args.action == 'run'
+        assert args.prompt is None
+        assert args.prompt_file == str(pf)
 
 
 class TestExampleCommands:

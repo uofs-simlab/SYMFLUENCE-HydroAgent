@@ -21,6 +21,7 @@ import xarray as xr
 
 from symfluence.evaluation.metrics import kge, kge_prime, mae, nse, rmse
 from symfluence.evaluation.structure_ensemble import BaseStructureEnsembleAnalyzer
+from symfluence.models.summa.runoff_utils import collapse_summa_runoff_to_discharge_cms
 
 # Import MizuRouteRunner at module level for test mocking,
 # but still use lazy loading in the property to avoid circular imports
@@ -348,25 +349,17 @@ class SummaStructureAnalyzer(BaseStructureEnsembleAnalyzer):
                     "native SUMMA fallback needs it."
                 )
             var = ds['averageRoutedRunoff']
-            if 'hru' in var.dims and var.sizes['hru'] > 1:
-                if 'HRUarea' in ds:
-                    weights = ds['HRUarea'] / ds['HRUarea'].sum()
-                    series_m = (var * weights).sum(dim='hru').to_pandas()
-                else:
-                    series_m = var.mean(dim='hru').to_pandas()
-            else:
-                series_m = var.squeeze().to_pandas()
-
-            basin_area_m2 = float(ds['HRUarea'].sum()) if 'HRUarea' in ds else None
-
-        if basin_area_m2:
-            series_cms = series_m * basin_area_m2
-        else:
-            series_cms = series_m
-            self.logger.warning(
-                "HRUarea not present in SUMMA output; streamflow will be in m/s "
-                "(depth/time) rather than m³/s. Metrics may be on a different scale."
+            series_cms = collapse_summa_runoff_to_discharge_cms(
+                var,
+                ds,
+                project_dir=self.project_dir,
             )
+            if 'HRUarea' not in ds:
+                attrs_path = self.project_dir / 'settings' / 'SUMMA' / 'attributes.nc'
+                if not attrs_path.is_file():
+                    self.logger.warning(
+                        "HRUarea not present in SUMMA output; streamflow may be on "
+                        "an unexpected scale if attributes.nc is also missing."
+                    )
 
-        series_cms.index = pd.to_datetime(series_cms.index).round(freq='h')
         return series_cms

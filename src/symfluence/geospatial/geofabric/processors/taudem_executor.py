@@ -62,6 +62,16 @@ class TauDEMExecutor:
             if conda_lib not in current_ld_path:
                 os.environ['LD_LIBRARY_PATH'] = f"{conda_lib}:{current_ld_path}" if current_ld_path else conda_lib
 
+        # macOS: TauDEM binaries are linked against pixi GDAL (libgdal.38).
+        if os.name == 'posix' and os.uname().sysname == 'Darwin':
+            code_dir = config.get('SYMFLUENCE_CODE_DIR') or os.environ.get('SYMFLUENCE_CODE_DIR', '')
+            if code_dir:
+                pixi_lib = os.path.join(code_dir, '.pixi', 'envs', 'default', 'lib')
+                if os.path.isdir(pixi_lib):
+                    dyld = os.environ.get('DYLD_LIBRARY_PATH', '')
+                    if pixi_lib not in dyld.split(':'):
+                        os.environ['DYLD_LIBRARY_PATH'] = f"{pixi_lib}:{dyld}" if dyld else pixi_lib
+
     @staticmethod
     def _is_openmpi() -> bool:
         """Check if the available mpirun is OpenMPI."""

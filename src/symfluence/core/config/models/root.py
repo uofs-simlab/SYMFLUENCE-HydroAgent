@@ -208,7 +208,9 @@ class SymfluenceConfig(BaseModel):
             # Validate calibration period is within experiment period
             if self.domain.calibration_period:
                 cal_start, cal_end = self._parse_period(self.domain.calibration_period)
-                if cal_start < start or cal_end > end:
+                if not self._period_within_experiment(
+                    cal_start, cal_end, start, end, self.domain.calibration_period
+                ):
                     raise ConfigurationError(
                         f"CALIBRATION_PERIOD ({self.domain.calibration_period}) must be within "
                         f"EXPERIMENT_TIME_START ({start}) and EXPERIMENT_TIME_END ({end})"
@@ -217,7 +219,9 @@ class SymfluenceConfig(BaseModel):
             # Validate evaluation period is within experiment period
             if self.domain.evaluation_period:
                 eval_start, eval_end = self._parse_period(self.domain.evaluation_period)
-                if eval_start < start or eval_end > end:
+                if not self._period_within_experiment(
+                    eval_start, eval_end, start, end, self.domain.evaluation_period
+                ):
                     raise ConfigurationError(
                         f"EVALUATION_PERIOD ({self.domain.evaluation_period}) must be within "
                         f"EXPERIMENT_TIME_START ({start}) and EXPERIMENT_TIME_END ({end})"
@@ -446,6 +450,35 @@ class SymfluenceConfig(BaseModel):
         """Parse period string 'YYYY-MM-DD, YYYY-MM-DD' into start/end dates"""
         start_str, end_str = period_str.split(',')
         return pd.to_datetime(start_str.strip()), pd.to_datetime(end_str.strip())
+
+    @staticmethod
+    def _period_is_date_only(period_str: str) -> bool:
+        """True when the period string has no explicit time component."""
+        import re
+
+        return bool(
+            re.match(
+                r"^\s*\d{4}-\d{2}-\d{2}\s*,\s*\d{4}-\d{2}-\d{2}\s*$",
+                period_str or "",
+            )
+        )
+
+    @classmethod
+    def _period_within_experiment(
+        cls,
+        period_start,
+        period_end,
+        experiment_start,
+        experiment_end,
+        period_str: str,
+    ) -> bool:
+        """Date-only periods match by calendar day (same start date as experiment is OK)."""
+        if cls._period_is_date_only(period_str):
+            return (
+                period_start.date() >= experiment_start.date()
+                and period_end.date() <= experiment_end.date()
+            )
+        return period_start >= experiment_start and period_end <= experiment_end
 
     def _parse_models(self):
         """Parse HYDROLOGICAL_MODEL into list of model names"""

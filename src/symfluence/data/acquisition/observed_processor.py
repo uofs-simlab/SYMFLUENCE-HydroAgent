@@ -10,7 +10,7 @@ with standardized output formatting for model calibration.
 
 import csv
 from pathlib import Path
-from typing import Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, Union
 
 import pandas as pd
 
@@ -18,6 +18,9 @@ from symfluence.core.constants import UnitConversion
 from symfluence.core.exceptions import DataAcquisitionError
 from symfluence.core.mixins import ConfigMixin
 from symfluence.core.mixins.project import resolve_data_subdir
+
+if TYPE_CHECKING:
+    from symfluence.core.config.models import SymfluenceConfig
 
 
 class ObservedDataProcessor(ConfigMixin):
@@ -282,7 +285,7 @@ class ObservedDataProcessor(ConfigMixin):
         - observation.base.BaseObservationHandler: Formalized handler interface
         - observation.registry: Registry for observation handler plugins
     """
-    def __init__(self, config: Dict[str, Any], logger: Any):
+    def __init__(self, config: Union[Dict[str, Any], 'SymfluenceConfig'], logger: Any):
         from symfluence.core.config.coercion import coerce_config
         self._config = coerce_config(config, warn=False)
         self.logger = logger

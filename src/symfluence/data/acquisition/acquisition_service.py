@@ -36,7 +36,7 @@ Data Acquisition Workflows:
 
     2. Forcing Data Download (acquire_forcings)
        - Datasets: ERA5, CARRA, CERRA, AORC, NEX-GDDP
-       - Mode selection: CLOUD vs MAF based on config.domain.data_access
+       - Mode selection: CLOUD/LOCAL vs HPC/MAF based on config.domain.data_access
        - Caching: RawForcingCache with automatic TTL/checksum validation
        - Unit conversion: Via VariableHandler for dataset-specific mappings
        - Output: NetCDF at project_dir/forcing/{dataset}_raw/
@@ -55,7 +55,7 @@ Data Acquisition Workflows:
 
 Configuration Parameters:
     Data Source Selection:
-        domain.data_access: 'CLOUD' or 'MAF' (default: 'MAF')
+        domain.data_access: 'CLOUD', 'LOCAL', 'HPC', or 'MAF' (default: 'CLOUD')
         domain.dem_source: 'merit_hydro', 'copernicus', 'copdem90', 'fabdem', 'nasadem', 'srtm', 'etopo', 'mapzen', 'alos'
         domain.land_class_source: 'modis', 'usgs_nlcd' (cloud only)
         domain.bounding_box_coords: 'lat_min/lon_min/lat_max/lon_max'
@@ -128,6 +128,17 @@ from symfluence.data.acquisition.cloud_downloader import CloudForcingDownloader,
 from symfluence.data.acquisition.maf_pipeline import datatoolRunner, gistoolRunner
 from symfluence.data.cache import RawForcingCache
 from symfluence.data.utils.variable_utils import VariableHandler
+
+
+def _uses_maf_data_access(data_access: str | None) -> bool:
+    """Return True only for explicit HPC/MAF acquisition modes.
+
+    HydroAgent and other callers use ``DATA_ACCESS: local`` to mean "reuse
+    on-disk artifacts when possible". That must not route to gistool/datatool
+    on macOS or other non-HPC hosts. Only ``hpc``/``maf`` select the MAF path.
+    """
+    mode = (data_access or 'CLOUD').upper()
+    return mode in ('HPC', 'MAF')
 from symfluence.geospatial.raster_utils import calculate_landcover_mode
 
 if TYPE_CHECKING:
@@ -181,7 +192,7 @@ class AcquisitionService(ConfigurableMixin):
         variable_handler: VariableHandler for dataset-specific unit conversion
 
     Configuration:
-        domain.data_access: 'CLOUD' or 'MAF' (default: 'MAF')
+        domain.data_access: 'CLOUD', 'LOCAL', 'HPC', or 'MAF' (default: 'CLOUD')
         domain.dem_source: DEM provider ('merit_hydro', 'copernicus', 'copdem90', 'fabdem', 'nasadem', 'srtm', 'etopo', 'mapzen', 'alos')
         domain.land_class_source: Land cover provider ('modis', 'usgs_nlcd')
         domain.download_dem: Enable DEM acquisition (default: True)
@@ -373,7 +384,7 @@ class AcquisitionService(ConfigurableMixin):
         """Acquire geospatial attributes including DEM, soil, and land cover data."""
         self.logger.info("Starting attribute acquisition")
 
-        data_access = self._get_config_value(lambda: self.config.domain.data_access, default='MAF').upper()
+        data_access = self._get_config_value(lambda: self.config.domain.data_access, default='cloud').upper()
         dem_source = self._get_config_value(lambda: self.config.domain.dem_source, default='copdem90').lower()
 
         dem_dir = resolve_data_subdir(self.project_dir, 'attributes') / 'elevation' / 'dem'
@@ -383,8 +394,15 @@ class AcquisitionService(ConfigurableMixin):
         for dir_path in [dem_dir, soilclass_dir, landclass_dir]:
             dir_path.mkdir(parents=True, exist_ok=True)
 
-        if data_access == 'CLOUD':
-            self.logger.info(f"Cloud data access enabled for attributes (DEM_SOURCE: {dem_source})")
+        if not _uses_maf_data_access(data_access):
+            if data_access == 'LOCAL':
+                self.logger.info(
+                    "Local data access enabled for attributes; reusing on-disk files "
+                    "and downloading any missing data via cloud providers "
+                    f"(DEM_SOURCE: {dem_source})"
+                )
+            else:
+                self.logger.info(f"Cloud data access enabled for attributes (DEM_SOURCE: {dem_source})")
 
             bbox_str = self._resolve_bounding_box("attributes")
 
@@ -668,7 +686,7 @@ class AcquisitionService(ConfigurableMixin):
                         )
                     return
 
-        data_access = self._get_config_value(lambda: self.config.domain.data_access, default='MAF').upper()
+        data_access = self._get_config_value(lambda: self.config.domain.data_access, default='cloud').upper()
         forcing_dataset = self._get_config_value(lambda: self.config.forcing.dataset, default='').upper()
 
         # Compute effective forcing time step locally (never mutate shared config).
@@ -688,8 +706,14 @@ class AcquisitionService(ConfigurableMixin):
         else:
             self._effective_forcing_time_step = configured_ts or _GENERIC_DEFAULT
 
-        if data_access == 'CLOUD':
-            self.logger.info(f"Cloud data access enabled for {forcing_dataset}")
+        if not _uses_maf_data_access(data_access):
+            if data_access == 'LOCAL':
+                self.logger.info(
+                    f"Local data access enabled for {forcing_dataset}; "
+                    "reusing on-disk forcing when available and fetching missing data via cloud"
+                )
+            else:
+                self.logger.info(f"Cloud data access enabled for {forcing_dataset}")
 
             if not check_cloud_access_availability(forcing_dataset, self.logger):
                 raise ValueError(f"Dataset '{forcing_dataset}' does not support DATA_ACCESS: cloud.")
@@ -703,9 +727,21 @@ class AcquisitionService(ConfigurableMixin):
             cache_root = self.data_dir / 'cache' / 'raw_forcing'
             cache = RawForcingCache(
                 cache_root=cache_root,
-                max_size_gb=self._get_config_value(lambda: self.config.data.forcing_cache_size_gb, default=3.0, dict_key='FORCING_CACHE_SIZE_GB'),
-                ttl_days=self._get_config_value(lambda: self.config.data.forcing_cache_ttl_days, default=30, dict_key='FORCING_CACHE_TTL_DAYS'),
-                enable_checksum=self._get_config_value(lambda: self.config.data.forcing_cache_checksum, default=True, dict_key='FORCING_CACHE_CHECKSUM')
+                max_size_gb=self._get_config_value(
+                    lambda: getattr(self.config.data, 'forcing_cache_size_gb', None),
+                    default=3.0,
+                    dict_key='FORCING_CACHE_SIZE_GB',
+                ),
+                ttl_days=self._get_config_value(
+                    lambda: getattr(self.config.data, 'forcing_cache_ttl_days', None),
+                    default=30,
+                    dict_key='FORCING_CACHE_TTL_DAYS',
+                ),
+                enable_checksum=self._get_config_value(
+                    lambda: getattr(self.config.data, 'forcing_cache_checksum', None),
+                    default=True,
+                    dict_key='FORCING_CACHE_CHECKSUM',
+                ),
             )
 
             # Generate cache key (reuse the bbox resolved above so a point
@@ -921,11 +957,20 @@ class AcquisitionService(ConfigurableMixin):
             additional_obs.append('SNOTEL')
 
         # Check for GRACE
-        if self._get_config_value(lambda: self.config.evaluation.grace.download, default=False, dict_key='DOWNLOAD_GRACE') and 'GRACE' not in additional_obs:
+        download_grace = self._get_config_value(
+            lambda: getattr(self.config.evaluation.grace, 'download', False),
+            default=False,
+            dict_key='DOWNLOAD_GRACE',
+        )
+        if download_grace and 'GRACE' not in additional_obs:
             additional_obs.append('GRACE')
 
         # Check for MOD16 ET (based on ET_OBS_SOURCE or OPTIMIZATION_TARGET)
-        et_obs_source = str(self._get_config_value(lambda: self.config.evaluation.et_obs_source, default='', dict_key='ET_OBS_SOURCE')).lower()
+        et_obs_source = str(self._get_config_value(
+            lambda: getattr(self.config.evaluation.et, 'obs_source', ''),
+            default='',
+            dict_key='ET_OBS_SOURCE',
+        )).lower()
         optimization_target = str(self._get_config_value(lambda: self.config.optimization.target, default='', dict_key='OPTIMIZATION_TARGET')).lower()
         if et_obs_source in ('mod16', 'modis', 'modis_et', 'mod16a2'):
             if 'MODIS_ET' not in additional_obs and 'MOD16' not in additional_obs:
@@ -936,12 +981,22 @@ class AcquisitionService(ConfigurableMixin):
                 additional_obs.append('MODIS_ET')
 
         # Check for FLUXNET data (based on config flags or ET_OBS_SOURCE)
-        if self._get_config_value(lambda: self.config.evaluation.fluxnet.download, default=False, dict_key='DOWNLOAD_FLUXNET') or et_obs_source == 'fluxnet':
+        download_fluxnet = self._get_config_value(
+            lambda: getattr(self.config.evaluation.fluxnet, 'download', False),
+            default=False,
+            dict_key='DOWNLOAD_FLUXNET',
+        )
+        if download_fluxnet or et_obs_source == 'fluxnet':
             if 'FLUXNET' not in additional_obs and 'FLUXNET_ET' not in additional_obs:
                 additional_obs.append('FLUXNET_ET')
 
         # Check for multi-source ET (both FLUXNET and MOD16)
-        if self._get_config_value(lambda: self.config.evaluation.multi_source_et, default=False, dict_key='MULTI_SOURCE_ET'):
+        multi_source_et = self._get_config_value(
+            lambda: getattr(self.config.evaluation, 'multi_source_et', None),
+            default=False,
+            dict_key='MULTI_SOURCE_ET',
+        )
+        if multi_source_et:
             if 'FLUXNET_ET' not in additional_obs and 'FLUXNET' not in additional_obs:
                 additional_obs.append('FLUXNET_ET')
             if 'MODIS_ET' not in additional_obs and 'MOD16' not in additional_obs:

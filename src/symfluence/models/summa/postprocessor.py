@@ -17,6 +17,7 @@ import xarray as xr
 
 from ..base import RoutedModelPostprocessor
 from ..registry import ModelRegistry
+from .runoff_utils import collapse_summa_runoff_to_discharge_cms
 
 
 @ModelRegistry.register_postprocessor('SUMMA')
@@ -67,38 +68,11 @@ class SUMMAPostprocessor(RoutedModelPostprocessor):
                     return None
 
                 var = ds[var_name]
-
-                # Collapse HRU dimension (area-weighted if possible)
-                if 'hru' in var.dims and var.sizes['hru'] > 1:
-                    if 'HRUarea' in ds:
-                        weights = ds['HRUarea'] / ds['HRUarea'].sum()
-                        series_m_per_s = (var * weights).sum(dim='hru').to_pandas()
-                    else:
-                        series_m_per_s = var.mean(dim='hru').to_pandas()
-                else:
-                    series_m_per_s = var.squeeze().to_pandas()
-
-                # Convert m/s depth to m³/s discharge
-                if 'HRUarea' in ds:
-                    basin_area_m2 = float(ds['HRUarea'].sum())
-                    streamflow = series_m_per_s * basin_area_m2
-                else:
-                    attrs_file = (
-                        self.project_dir / 'settings' / 'SUMMA'
-                        / 'attributes.nc'
-                    )
-                    if attrs_file.exists():
-                        with xr.open_dataset(attrs_file) as attrs:
-                            basin_area_m2 = float(attrs['HRUarea'].sum())
-                        streamflow = series_m_per_s * basin_area_m2
-                    else:
-                        self.logger.warning(
-                            "HRUarea not available — streamflow units "
-                            "will be m/s depth, not m³/s"
-                        )
-                        streamflow = series_m_per_s
-
-            streamflow.index = pd.to_datetime(streamflow.index).round(freq='h')
+                streamflow = collapse_summa_runoff_to_discharge_cms(
+                    var,
+                    ds,
+                    project_dir=self.project_dir,
+                )
 
             # Resample to daily (same as routed path)
             if self.resample_frequency:

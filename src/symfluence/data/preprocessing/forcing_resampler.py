@@ -187,6 +187,7 @@ from typing import List, Tuple
 
 import geopandas as gpd
 
+from symfluence.core.exceptions import DataAcquisitionError
 from symfluence.core.path_resolver import PathResolverMixin
 from symfluence.data.preprocessing.dataset_handlers import DatasetRegistry
 from symfluence.data.preprocessing.dataset_handlers.base_dataset import BaseDatasetHandler
@@ -609,6 +610,12 @@ class ForcingResampler(PathResolverMixin):
             f"Total files processed or skipped: {success_count + already_processed} "
             f"out of {len(forcing_files)}"
         )
+        if remaining_files and success_count == 0:
+            raise DataAcquisitionError(
+                "Forcing remapping produced no valid basin-averaged NetCDF files. "
+                f"Tried {len(remaining_files)} input file(s). See the MAP log for EASYMORE "
+                "or file-validation errors, then re-run model_agnostic_preprocessing."
+            )
 
     def _process_files_serial(self, files, remap_file):
         """Process files in serial mode."""

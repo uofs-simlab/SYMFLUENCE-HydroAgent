@@ -110,11 +110,37 @@ else
     export CXX=mpicxx
 fi
 
+# macOS: Homebrew GDAL (3.13+) is ABI-incompatible with TauDEM. Prefer the
+# SYMFLUENCE pixi conda GDAL (3.12) and embed its rpath into the binaries.
+CMAKE_GDAL_FLAGS=""
+if [ "$(uname -s 2>/dev/null)" = "Darwin" ]; then
+    _PIXI_GDAL=""
+    for _candidate in \
+        "${SYMFLUENCE_CODE_DIR:-}/.pixi/envs/default/lib/cmake/gdal" \
+        "$(cd "$(dirname "$0")/../../.." 2>/dev/null && pwd)/.pixi/envs/default/lib/cmake/gdal"; do
+        if [ -f "${_candidate}/GDALConfig.cmake" ]; then
+            _PIXI_GDAL="${_candidate}"
+            break
+        fi
+    done
+    if [ -n "$_PIXI_GDAL" ]; then
+        _PIXI_LIB="$(dirname "$(dirname "$_PIXI_GDAL")")"
+        echo "Using pixi GDAL for TauDEM build: $_PIXI_GDAL"
+        CMAKE_GDAL_FLAGS="-DGDAL_DIR=$_PIXI_GDAL -DCMAKE_INSTALL_RPATH=$_PIXI_LIB -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_EXE_LINKER_FLAGS=-Wl,-rpath,$_PIXI_LIB"
+    else
+        echo "Warning: pixi GDAL not found; TauDEM may fail at runtime on macOS" >&2
+    fi
+    # Newer Apple clang treats a TauDEM for-loop typo as a hard error.
+    if [ -f src/linklib.h ]; then
+        sed -i.bak 's/for(int i=0;i<toRecv->numCoords > 0;i++)/for(int i=0;i<toRecv->numCoords;i++)/' src/linklib.h || true
+    fi
+fi
+
 rm -rf build && mkdir -p build
 cd build
 
 # Let CMake find MPI and GDAL
-cmake -S .. -B . -DCMAKE_BUILD_TYPE=Release $CMAKE_MPI_FLAGS
+cmake -S .. -B . -DCMAKE_BUILD_TYPE=Release $CMAKE_MPI_FLAGS $CMAKE_GDAL_FLAGS
 
 # Build everything plus the two tools that sometimes get skipped by default
 cmake --build . -j 2

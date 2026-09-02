@@ -67,6 +67,22 @@ cd SYMFLUENCE
 This creates a clean Python 3.11 virtual environment, installs dependencies, and builds binaries.
 For detailed instructions (ARC, FIR, Anvil, custom builds), see the [installation guide](https://symfluence.readthedocs.io/en/latest/installation.html).
 
+### Cursor / VS Code: AI agent without pasting secrets
+
+1. Open the **parent folder that contains the `SYMFLUENCE` checkout** (for example your **Desktop**) as the Cursor/VS Code workspace, so `${workspaceFolder}` is that parent and bundled configs load keys from **`${workspaceFolder}/SYMFLUENCE/src/symfluence/.env`**. If you open the **`SYMFLUENCE` repo folder itself** as the workspace, edit [`.vscode/launch.json`](.vscode/launch.json) and [`.vscode/tasks.json`](.vscode/tasks.json) so every `.../SYMFLUENCE/...` segment becomes the repo root (`${workspaceFolder}/src/symfluence/.env`, `${workspaceFolder}/prompts/current.md`, `"cwd": "${workspaceFolder}"`).
+2. Copy [src/symfluence/.env.example](src/symfluence/.env.example) to **`src/symfluence/.env`** and set **`GROQ_API_KEY`** and/or **`OPENAI_API_KEY`**. That file is gitignored.
+3. Select the interpreter that has SYMFLUENCE installed (**Python: Select Interpreter**), then run **`symfluence: pip install editable (dev)`** once from **Tasks → Run Task** so `python -m symfluence.main_cli` works from that environment.
+4. **Run and Debug**:
+   - **SYMFLUENCE: agent start (interactive)** — REPL chat; keys come from `.env`.
+   - **SYMFLUENCE: agent run (prompts/current.md)** — edits [prompts/current.md](prompts/current.md); no long paste into the terminal.
+5. Optionally use **Terminal → Run Task…** → **symfluence: agent start** / **symfluence: agent run (prompts/current.md)** for the same flows without typing `export`.
+
+Long one-shot prompts without the debugger:
+
+```bash
+symfluence agent run --prompt-file prompts/current.md
+```
+
 ### npm (Optional — Experimental)
 
 The npm package bundles pre-built binaries (SUMMA, mizuRoute, FUSE, NGEN, TauDEM) for supported platforms:

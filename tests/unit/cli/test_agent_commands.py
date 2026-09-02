@@ -97,6 +97,7 @@ class TestAgentRun:
         args = Namespace(
             config=str(config_file),
             prompt='Run the model',
+            prompt_file=None,
             verbose=False,
             debug=False
         )
@@ -118,6 +119,7 @@ class TestAgentRun:
         args = Namespace(
             config=str(config_file),
             prompt='Complex analysis',
+            prompt_file=None,
             verbose=False,
             debug=False
         )
@@ -138,6 +140,7 @@ class TestAgentRun:
         args = Namespace(
             config=str(config_file),
             prompt='Run the model',
+            prompt_file=None,
             verbose=False,
             debug=False
         )
@@ -145,3 +148,78 @@ class TestAgentRun:
         result = AgentCommands.run(args)
 
         assert result == ExitCode.NETWORK_ERROR
+
+    @patch('symfluence.agent.agent_manager.AgentManager')
+    def test_run_from_prompt_file(self, mock_agent_manager_class, temp_config_dir, tmp_path):
+        """Prompt text is loaded from --prompt-file."""
+        config_file = temp_config_dir / "config_files" / "config_template.yaml"
+
+        pf = tmp_path / "instructions.md"
+        pf.write_text("  Do the thing.\n")
+
+        mock_agent = MagicMock()
+        mock_agent.run_single_prompt.return_value = ExitCode.SUCCESS
+        mock_agent_manager_class.return_value = mock_agent
+
+        args = Namespace(
+            config=str(config_file),
+            prompt=None,
+            prompt_file=str(pf),
+            verbose=False,
+            debug=False
+        )
+
+        result = AgentCommands.run(args)
+
+        assert result == ExitCode.SUCCESS
+        mock_agent.run_single_prompt.assert_called_once_with('Do the thing.')
+
+    def test_run_both_prompt_and_file_rejected(self, temp_config_dir, tmp_path):
+        """Providing PROMPT and --prompt-file is a usage error."""
+        config_file = temp_config_dir / "config_files" / "config_template.yaml"
+
+        pf = tmp_path / "p.txt"
+        pf.write_text('x')
+
+        args = Namespace(
+            config=str(config_file),
+            prompt='inline',
+            prompt_file=str(pf),
+            verbose=False,
+            debug=False
+        )
+
+        result = AgentCommands.run(args)
+
+        assert result == ExitCode.USAGE_ERROR
+
+    def test_run_missing_prompt(self, temp_config_dir):
+        """Neither PROMPT nor --prompt-file is a usage error."""
+        config_file = temp_config_dir / "config_files" / "config_template.yaml"
+
+        args = Namespace(
+            config=str(config_file),
+            prompt=None,
+            prompt_file=None,
+            verbose=False,
+            debug=False
+        )
+
+        assert AgentCommands.run(args) == ExitCode.USAGE_ERROR
+
+    def test_run_empty_prompt_file(self, temp_config_dir, tmp_path):
+        """Empty prompt file is a validation error."""
+        config_file = temp_config_dir / "config_files" / "config_template.yaml"
+
+        pf = tmp_path / "empty.md"
+        pf.write_text('   \n  ')
+
+        args = Namespace(
+            config=str(config_file),
+            prompt=None,
+            prompt_file=str(pf),
+            verbose=False,
+            debug=False
+        )
+
+        assert AgentCommands.run(args) == ExitCode.VALIDATION_ERROR

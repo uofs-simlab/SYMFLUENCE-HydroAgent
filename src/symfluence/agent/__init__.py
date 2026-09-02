@@ -27,8 +27,9 @@ Usage:
     # Interactive mode
     $ symfluence agent start
 
-    # Single prompt mode
+    # Single prompt — inline or from file for long instructions
     $ symfluence agent run "Install all modeling tools"
+    $ symfluence agent run --prompt-file prompts/my_task.md
 
 Environment Variables:
     OPENAI_API_KEY: API authentication key (or GROQ_API_KEY for free option)

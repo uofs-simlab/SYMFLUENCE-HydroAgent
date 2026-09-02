@@ -237,5 +237,15 @@ class TestSummaElevationCorrectionSkip:
             mock_topo.assert_called_once()
 
 
+class TestForcingFilePrefixMatch:
+    def test_nc_files_with_prefix_is_case_insensitive(self, tmp_path):
+        from symfluence.models.summa.forcing_processor import SummaForcingProcessor
+
+        (tmp_path / "test_ERA5_remapped_2022-09-01-00-00-00.nc").write_text("")
+        (tmp_path / "readme.txt").write_text("skip")
+        files = SummaForcingProcessor._nc_files_with_prefix(tmp_path, "Test")
+        assert files == ["test_ERA5_remapped_2022-09-01-00-00-00.nc"]
+
+
 if __name__ == '__main__':
     pytest.main([__file__, '-v'])

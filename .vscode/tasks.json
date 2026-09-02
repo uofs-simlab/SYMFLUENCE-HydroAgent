@@ -1,0 +1,58 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "symfluence: pip install editable (dev)",
+      "type": "shell",
+      "command": "${config:python.defaultInterpreterPath}",
+      "args": ["-m", "pip", "install", "-e", "."],
+      "options": {
+        "cwd": "${workspaceFolder}/SYMFLUENCE",
+        "envFile": "${workspaceFolder}/SYMFLUENCE/src/symfluence/.env"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "presentation": {
+        "reveal": "silent",
+        "panel": "shared"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "symfluence: agent start",
+      "type": "shell",
+      "command": "${config:python.defaultInterpreterPath}",
+      "args": ["-m", "symfluence.main_cli", "agent", "start"],
+      "options": {
+        "cwd": "${workspaceFolder}/SYMFLUENCE",
+        "envFile": "${workspaceFolder}/SYMFLUENCE/src/symfluence/.env"
+      },
+      "group": "none",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "symfluence: agent run (prompts/current.md)",
+      "type": "shell",
+      "command": "${config:python.defaultInterpreterPath}",
+      "args": ["-m", "symfluence.main_cli", "agent", "run", "--prompt-file", "${workspaceFolder}/SYMFLUENCE/prompts/current.md"],
+      "options": {
+        "cwd": "${workspaceFolder}/SYMFLUENCE",
+        "envFile": "${workspaceFolder}/SYMFLUENCE/src/symfluence/.env"
+      },
+      "group": "none",
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "focus": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}

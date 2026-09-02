@@ -655,10 +655,23 @@ For more help on a specific command:
             'run',
             help='Execute a single agent prompt'
         )
-        run_parser.add_argument('prompt', type=str,
-                              help='Prompt to execute')
+        run_parser.add_argument(
+            'prompt',
+            nargs='?',
+            default=None,
+            metavar='PROMPT',
+            help='Prompt to execute on the shell (omit if using --prompt-file)',
+        )
+        run_parser.add_argument(
+            '--prompt-file',
+            '-f',
+            type=str,
+            default=None,
+            metavar='PATH',
+            help='Read prompt text from file (UTF-8); avoids pasting long prompts in the terminal',
+        )
         run_parser.add_argument('--verbose', action='store_true',
-                              help='Show verbose agent output')
+                                help='Show verbose agent output')
         run_parser.set_defaults(func=AgentCommands.run)
 
     def _register_gui_commands(self, subparsers):

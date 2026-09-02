@@ -54,7 +54,15 @@ CLAUDE.md
 
 # IDE
 .idea/
-.vscode/
+
+# Cursor / VS Code — keep shared Debug / Tasks configs; ignore other local IDE files
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json
+
+# Environment files with secrets (LLM keys, custom endpoints — never commit)
+.env
+src/symfluence/.env
 *.swp
 *.swo
 

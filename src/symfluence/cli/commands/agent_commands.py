@@ -8,6 +8,7 @@ This module implements handlers for the AI agent interface.
 """
 
 from argparse import Namespace
+from pathlib import Path
 
 from ..exit_codes import ExitCode
 from .base import BaseCommand, cli_exception_handler
@@ -55,7 +56,7 @@ class AgentCommands(BaseCommand):
     @cli_exception_handler
     def run(args: Namespace) -> int:
         """
-        Execute: symfluence agent run PROMPT
+        Execute: symfluence agent run [PROMPT] | symfluence agent run --prompt-file PATH
 
         Execute a single agent prompt.
 
@@ -69,9 +70,39 @@ class AgentCommands(BaseCommand):
 
         verbose = BaseCommand.get_arg(args, 'verbose', False)
         config_path = BaseCommand.get_config_path(args)
-        prompt = args.prompt
+        prompt_file = getattr(args, 'prompt_file', None)
+        inline_prompt = args.prompt
 
-        BaseCommand._console.info(f"Executing agent prompt: {prompt}")
+        if prompt_file and inline_prompt:
+            BaseCommand._console.error('Use either PROMPT or --prompt-file (-f), not both.')
+            return ExitCode.USAGE_ERROR
+
+        if prompt_file:
+            path = Path(prompt_file).expanduser()
+            if not path.is_file():
+                BaseCommand._console.error(f'Prompt file not found: {path}')
+                return ExitCode.FILE_NOT_FOUND
+            try:
+                prompt = path.read_text(encoding='utf-8').strip()
+            except OSError as e:
+                BaseCommand._console.error(f'Cannot read prompt file {path}: {e}')
+                return ExitCode.GENERAL_ERROR
+            if not prompt:
+                BaseCommand._console.error(f'Prompt file is empty: {path}')
+                return ExitCode.VALIDATION_ERROR
+            BaseCommand._console.info(f'Executing agent prompt from file: {path}')
+        elif inline_prompt is not None:
+            prompt = inline_prompt.strip() if isinstance(inline_prompt, str) else ''
+            if not prompt:
+                BaseCommand._console.error('Prompt is empty. Provide PROMPT text or --prompt-file PATH.')
+                return ExitCode.USAGE_ERROR
+            preview = prompt if len(prompt) <= 160 else prompt[:157] + '...'
+            BaseCommand._console.info(f'Executing agent prompt: {preview}')
+        else:
+            BaseCommand._console.error(
+                'Missing prompt. Provide PROMPT as an argument or use --prompt-file PATH.'
+            )
+            return ExitCode.USAGE_ERROR
 
         # Handle connection and timeout errors specifically
         try:

@@ -6,10 +6,16 @@ API client for OpenAI-compatible LLM providers.
 
 This module provides a unified interface for calling any OpenAI-compatible API,
 including OpenAI, Anthropic (OpenAI mode), and local LLMs like Ollama.
+
+Environment variables normally come from the shell; if ``GROQ_API_KEY`` /
+``OPENAI_API_KEY`` are unset, SYMFLUENCE also loads optional ``.env`` files next
+to the installed package (``src/symfluence/.env`` in a source checkout), then at
+repo root ``.env`` if present. Existing environment variables are never replaced.
 """
 
 import os
 import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 try:
@@ -19,6 +25,47 @@ except ImportError:
     sys.exit(1)
 
 from . import system_prompts
+
+
+def _load_env_files_if_needed() -> None:
+    """
+    Populate missing keys from `.env` next to package, then repo root.
+
+    Mirrors common dotenv semantics: skips comments/blank lines, optional `export` prefix,
+    does not overwrite keys already present in ``os.environ``.
+    """
+    # .../symfluence/agent/api_client.py → parents[1] === symfluence package dir
+    package_dir = Path(__file__).resolve().parents[1]
+    # .../SYMFLUENCE (repo root in a typical `src/layout` checkout)
+    repo_root = Path(__file__).resolve().parents[3]
+    candidates = (package_dir / ".env", repo_root / ".env")
+
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            raw_text = path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+
+        for raw_line in raw_text.splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.lower().startswith("export "):
+                line = line[7:].lstrip()
+            if "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key = key.strip()
+            value = value.strip()
+            # Strip matching quotes (dotenv convention)
+            if len(value) >= 2:
+                dq, sq = value[0] == value[-1] == '"', value[0] == value[-1] == "'"
+                if dq or sq:
+                    value = value[1:-1]
+            if key and key not in os.environ:
+                os.environ[key] = value
 
 
 class APIClient:
@@ -56,6 +103,8 @@ class APIClient:
             SystemExit: If no API key is configured (shows setup instructions)
         """
         self.verbose = verbose
+
+        _load_env_files_if_needed()
 
         # Check for API keys in priority order
         groq_key = os.getenv("GROQ_API_KEY")

@@ -262,7 +262,7 @@ class DataManager(BaseManager):
 
             # Check for USGS Groundwater download and ensure it's in additional_obs
             download_usgs_gw = self._get_config_value(
-                lambda: self.config.evaluation.usgs_gw.download,
+                lambda: getattr(self.config.evaluation.usgs_gw, 'download', False),
                 False
             )
             if isinstance(download_usgs_gw, str):
@@ -273,7 +273,7 @@ class DataManager(BaseManager):
 
             # Check for GRACE TWS and ensure it's in additional_obs
             download_grace = self._get_config_value(
-                lambda: self.config.evaluation.grace.download,
+                lambda: getattr(self.config.evaluation.grace, 'download', False),
                 False
             )
             if isinstance(download_grace, str):
@@ -284,7 +284,7 @@ class DataManager(BaseManager):
 
             # Check for MODIS Snow and ensure it's in additional_obs
             download_modis_snow = self._get_config_value(
-                lambda: self.config.evaluation.modis_snow.download,
+                lambda: getattr(self.config.evaluation.modis_snow, 'download', False),
                 False
             )
             if download_modis_snow and 'modis_snow' not in [o.lower() for o in additional_obs]:
@@ -292,7 +292,7 @@ class DataManager(BaseManager):
 
             # Check for SNOTEL download and ensure it's in additional_obs
             download_snotel = self._get_config_value(
-                lambda: self.config.evaluation.snotel.download,
+                lambda: getattr(self.config.evaluation.snotel, 'download', False),
                 False
             )
             if isinstance(download_snotel, str):
@@ -411,6 +411,12 @@ class DataManager(BaseManager):
             self.logger.debug("Running forcing resampling")
             fr = ForcingResampler(self.config, self.logger)
             fr.run_resampling()
+            basin_files = list(basin_averaged_data.glob("*.nc"))
+            if not basin_files:
+                raise DataAcquisitionError(
+                    "Model-agnostic preprocessing finished without basin-averaged forcing "
+                    f"files in {basin_averaged_data}. Re-run MAP after checking the remapping log."
+                )
 
             # Apply model-agnostic elevation corrections
             from symfluence.data.preprocessing import ElevationCorrectionProcessor

@@ -301,13 +301,27 @@ class SummaForcingProcessor(BaseForcingProcessor):
             self.logger.error(f"Error loading topology data: {str(e)}")
             raise
 
+    @staticmethod
+    def _nc_files_with_prefix(directory, prefix: str) -> list[str]:
+        """List ``.nc`` names in ``directory`` whose prefix matches case-insensitively.
+
+        MAP/EASYMORE often writes lowercase domain prefixes (``test_ERA5_...``)
+        while ``DOMAIN_NAME`` may keep user casing (``Test``).
+        """
+        prefix_l = str(prefix or "").lower()
+        files = [
+            name
+            for name in os.listdir(directory)
+            if name.lower().startswith(prefix_l) and name.lower().endswith(".nc")
+        ]
+        files.sort()
+        return files
+
     def _get_forcing_files(self):
         """Return sorted list of basin forcing file names."""
-        forcing_files = [
-            f for f in os.listdir(self.forcing_basin_path)
-            if f.startswith(f"{self.domain_name}") and f.endswith('.nc')
-        ]
-        forcing_files.sort()
+        forcing_files = self._nc_files_with_prefix(
+            self.forcing_basin_path, str(self.domain_name or "")
+        )
         self.logger.info(f"Found {len(forcing_files)} forcing files to process")
         if not forcing_files:
             raise FileNotFoundError(f"No forcing files found in {self.forcing_basin_path}")
@@ -1575,10 +1589,7 @@ class SummaForcingProcessor(BaseForcingProcessor):
             self.logger.error("Forcing SUMMA_input directory does not exist: %s", forcing_path)
             raise FileNotFoundError(f"SUMMA forcing directory not found: {forcing_path}")
 
-        forcing_files = [
-            f for f in os.listdir(forcing_path)
-            if f.startswith(prefix) and f.endswith(".nc")
-        ]
+        forcing_files = self._nc_files_with_prefix(forcing_path, prefix)
 
         if not forcing_files:
             self.logger.error(
