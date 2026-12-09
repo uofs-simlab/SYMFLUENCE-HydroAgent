@@ -1,0 +1,6 @@
+#!/Users/hivagheisari/Desktop/Hydro-Symf/SYMFLUENCE/examples/02_watershed_modelling/Symfenv/bin/python
+import sys
+from netCDF4.utils import nc4tonc3
+if __name__ == '__main__':
+    sys.argv[0] = sys.argv[0].removesuffix('.exe')
+    sys.exit(nc4tonc3())
