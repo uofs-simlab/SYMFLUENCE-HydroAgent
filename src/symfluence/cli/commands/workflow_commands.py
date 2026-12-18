@@ -81,24 +81,46 @@ class WorkflowCommands(BaseCommand):
             Exit code (0 for success, non-zero for failure)
         """
         from symfluence.core import SYMFLUENCE
+        from symfluence.core.execution_prohibitions import execution_prohibitions
 
         config_path = BaseCommand.get_config_path(args)
 
         if not BaseCommand.validate_config(config_path, required=True):
             return ExitCode.CONFIG_ERROR
 
-        BaseCommand._console.info(f"Executing step: {args.step_name}")
-        BaseCommand._console.indent(WorkflowCommands.WORKFLOW_STEPS.get(args.step_name, ''))
+        with execution_prohibitions(args.step_name, BaseCommand.get_arg(args, 'execution_prohibitions')):
+            if BaseCommand.get_arg(args, 'verify_execution_prohibitions', False):
+                if (
+                    args.step_name not in {'model_specific_preprocessing', 'run_model', 'postprocess_results'}
+                    or args.execution_prohibitions is None
+                ):
+                    raise ValueError("Verification requires a constrained model step")
+                import logging
 
-        symfluence = SYMFLUENCE(
-            config_path,
-            debug_mode=BaseCommand.get_arg(args, 'debug', False),
-            visualize=BaseCommand.get_arg(args, 'visualise', False),
-            diagnostic=BaseCommand.get_arg(args, 'diagnostic', False)
-        )
+                from symfluence.core.config.models import SymfluenceConfig
+                from symfluence.core.execution_prohibitions import check_model_workflow
+                from symfluence.models.model_manager import ModelManager
 
-        # Run single step
-        symfluence.run_individual_steps([args.step_name])
+                config = SymfluenceConfig.from_file(config_path, use_env=True, validate=True)
+                manager = ModelManager(config, logging.getLogger(__name__))
+                check_model_workflow(
+                    manager._resolve_model_workflow(),
+                    coupling_mode=config.model.coupling_mode,
+                )
+                return ExitCode.SUCCESS
+
+            BaseCommand._console.info(f"Executing step: {args.step_name}")
+            BaseCommand._console.indent(WorkflowCommands.WORKFLOW_STEPS.get(args.step_name, ''))
+
+            symfluence = SYMFLUENCE(
+                config_path,
+                debug_mode=BaseCommand.get_arg(args, 'debug', False),
+                visualize=BaseCommand.get_arg(args, 'visualise', False),
+                diagnostic=BaseCommand.get_arg(args, 'diagnostic', False)
+            )
+
+            # Run single step
+            symfluence.run_individual_steps([args.step_name])
 
         BaseCommand._console.success(f"Step '{args.step_name}' completed successfully")
         return ExitCode.SUCCESS
