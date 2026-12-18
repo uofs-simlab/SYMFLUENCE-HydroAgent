@@ -225,6 +225,14 @@ For more help on a specific command:
                                help='Step to execute (use full name or alias; see "workflow list-steps")')
         step_parser.add_argument('--force-rerun', action='store_true', dest='force_rerun',
                                help='Force rerun of this step')
+        step_parser.add_argument(
+            '--execution-prohibitions',
+            help='HydroAgent execution prohibitions as JSON (applied before dispatch)',
+        )
+        step_parser.add_argument(
+            '--verify-execution-prohibitions', action='store_true',
+            help='Resolve and check the model workflow without dispatching the step',
+        )
         step_parser.set_defaults(func=WorkflowCommands.run_step)
 
         # workflow steps (multiple)

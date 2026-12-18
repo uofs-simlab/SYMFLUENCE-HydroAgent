@@ -299,6 +299,9 @@ class GeofabricSubsetter(BaseGeofabricDelineator):
             ValueError: If hydrofabric type has no registered handler
             FileNotFoundError: If download succeeds but expected files not found
         """
+        from symfluence.core.execution_prohibitions import check_operation
+
+        check_operation("acquire_attributes")
         from symfluence.data.acquisition.registry import AcquisitionRegistry
 
         # Map hydrofabric type to acquisition handler name

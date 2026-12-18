@@ -15,6 +15,7 @@ import pandas as pd
 
 from symfluence.core.base_manager import BaseManager
 from symfluence.core.exceptions import ModelExecutionError, symfluence_error_handler
+from symfluence.core.execution_prohibitions import check_model_workflow
 from symfluence.core.registries import R
 from symfluence.models.base.protocols import ModelPostProcessor, ModelPreProcessor, ModelRunner
 from symfluence.models.utilities.routing_decider import RoutingDecider
@@ -275,6 +276,7 @@ class ModelManager(BaseManager):
         self.logger.debug("Starting model-specific preprocessing")
 
         workflow = self._resolve_model_workflow()
+        check_model_workflow(workflow)
         self.logger.debug(f"Preprocessing workflow order: {workflow}")
 
         for model in workflow:
@@ -375,6 +377,7 @@ class ModelManager(BaseManager):
             lambda: self.config.model.coupling_mode,
             default='sequential',
         )
+        check_model_workflow(workflow, coupling_mode=coupling_mode)
         if coupling_mode == 'dcoupler' and len(workflow) > 1:
             if self._try_dcoupler_execution(workflow):
                 return
@@ -498,6 +501,7 @@ class ModelManager(BaseManager):
         self.logger.info("Starting model post-processing")
 
         workflow = self._resolve_model_workflow()
+        check_model_workflow(workflow)
 
         for model in workflow:
             with symfluence_error_handler(
